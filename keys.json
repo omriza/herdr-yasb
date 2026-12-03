@@ -1,0 +1,8 @@
+{
+  "layout:yasb": {
+    "alt-down": "yasb.next",
+    "alt-up": "yasb.prev",
+    "ctrl-shift-pagedown": "yasb.next",
+    "ctrl-shift-pageup": "yasb.prev"
+  }
+}
