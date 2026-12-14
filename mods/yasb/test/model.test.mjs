@@ -204,3 +204,15 @@ test("seenMark: read marks the current turn seen, unread the one before", () => 
   assert.deepEqual(seenMark({ address: "t4", turn: 562 }, false), ["label", "t4", "herdr.seen=561"]);
   assert.equal(seenMark({ address: "t4", turn: 0 }, false), null);
 });
+
+test("workingSince is the earliest of the tabs' working_since", () => {
+  const tree = { live: [], settled: [] };
+  assert.equal(summary(tree, [{ working_since: 50 }, { working_since: null }, { working_since: 20 }]).workingSince, 20);
+  assert.equal(summary(tree, [{ working_since: null }]).workingSince, null);
+});
+
+test("an agent's node carries the message it reported to Herdr", () => {
+  const t1 = { ...term("t1"), report: { app: "claude-code", msg: "running the probe", state: "working" } };
+  const { live } = spaceTree("S", [t1, term("t2")], [tab("T")]);
+  assert.deepEqual(live.map((n) => n.msg), ["running the probe", null]);
+});

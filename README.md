@@ -4,7 +4,7 @@ A sidebar for the [Herdr](https://herdr.dev) desktop app. Each space is a panel 
 
 - `hc run` helpers nest under the agent that started them; finished ones fold into "N done".
 - Settled tabs go on a folded shelf. Agents you've looked at show as idle.
-- The space header shows the repo and branch when unusual, agent counts, last activity and the PRs of its branches (needs `gh`).
+- The space header shows the repo and branch when unusual, agent counts, how long agents have been working, last activity and the open PRs of its branches (needs `gh`). Working agents show the line they last reported to Herdr.
 - Double-click or the chevron folds a space; quiet spaces fold on their own (gear in the header).
 - Hover an agent for a close button; right-click it: peek, keep as tab, park, settle, mark read or unread, close.
 - Folders, machines and drag to reorder come from [Space Folders](https://github.com/jankeesvw/herdr-space-folders); see `NOTICE`.

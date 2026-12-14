@@ -2,7 +2,7 @@
 // so redraws never start gh. `exec` is herdr's, passed in so node can test this.
 
 export const PR_POLL_MS = 60000;
-const FIELDS = "number,title,url,state,isDraft,reviewDecision,mergeStateStatus,statusCheckRollup";
+const FIELDS = "number,title,url,state,isDraft,reviewDecision,mergeStateStatus,statusCheckRollup,headRefName,isCrossRepository";
 const BAD = ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"];
 const key = (cwd, branch) => JSON.stringify([cwd, branch]);
 
@@ -44,17 +44,18 @@ export class PrWatch {
       for (const [k, { cwd, branch }] of this.wanted) {
         if (now - (this.at.get(k) ?? 0) < PR_POLL_MS) continue;
         this.at.set(k, now);
-        const r = await this.exec("gh", ["pr", "view", branch, "--json", FIELDS], { cwd, timeout: 15000 }).catch(() => null);
-        // Only gh's own "no PR" clears it; a network or auth failure keeps the last answer.
-        if (r?.code !== 0 && !/no pull requests found/i.test(r?.stderr ?? "")) continue;
+        const r = await this.exec("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", FIELDS], { cwd, timeout: 15000 }).catch(() => null);
+        // A network or auth failure keeps the last answer.
+        if (r?.code !== 0) continue;
         let pr = null;
-        if (r?.code === 0) {
-          try {
-            const d = JSON.parse(r.stdout);
+        try {
+          // A fork's branch of the same name is someone else's PR.
+          const d = JSON.parse(r.stdout).find((p) => p.headRefName === branch && !p.isCrossRepository);
+          if (d) {
             const failed = (d.statusCheckRollup ?? []).some((c) => BAD.includes(String(c.conclusion || c.state || c.status).toUpperCase()));
             pr = { number: d.number, title: d.title, url: d.url, state: d.state, isDraft: d.isDraft, reviewDecision: d.reviewDecision ?? "", mergeStateStatus: d.mergeStateStatus ?? "", failed };
-          } catch {}
-        }
+          }
+        } catch { continue; }
         this.prs.set(k, pr);
         this.onChange();
       }

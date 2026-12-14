@@ -36,6 +36,7 @@ export function spaceTree(spaceId, terms, tabs, known = new Map()) {
       address: t.address,
       name: t.name ?? tabOf.get(tab)?.name ?? t.address,
       status: t.status,
+      msg: t.report?.msg || null,
       tab,
       helper: !(t.labels ?? {})[TAB],
       parent: t.parent,
@@ -63,11 +64,14 @@ function* walk(nodes) {
 
 /** Space-wide numbers for its card. */
 export function summary(tree, tabs) {
-  const s = { working: 0, blocked: 0, done: 0, lastActivity: null };
+  const s = { working: 0, blocked: 0, done: 0, lastActivity: null, workingSince: null };
   for (const n of walk([...tree.live, ...tree.settled])) {
     if (n.status in s) s[n.status]++;
   }
-  for (const t of tabs) if (t.changed_at != null && t.changed_at > (s.lastActivity ?? -Infinity)) s.lastActivity = t.changed_at;
+  for (const t of tabs) {
+    if (t.changed_at != null && t.changed_at > (s.lastActivity ?? -Infinity)) s.lastActivity = t.changed_at;
+    if (t.working_since != null && t.working_since < (s.workingSince ?? Infinity)) s.workingSince = t.working_since;
+  }
   return s;
 }
 

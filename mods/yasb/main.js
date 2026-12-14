@@ -752,9 +752,7 @@ export default class Spaces extends View {
       .items_center()
       .text_size(11.5)
       .text_color(t.muted)
-      .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(where)))
-      .when(g.ahead > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`\u2191${g.ahead}`)))
-      .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
+      .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(where)));
   }
 
   spaceFill(w, t) {
@@ -903,7 +901,9 @@ export default class Spaces extends View {
     const s = summary(tree, w.tabs ?? []);
     const prs = this.spacePrList(tree);
     const n = (count, status, word) => count > 0 ? div().flex_none().text_color(tone(t, status)).child(`\u25cf ${count} ${word}`) : null;
-    const counts = [n(s.blocked, "blocked", "needs you"), n(s.working, "working", "working"), n(s.done, "done", "done")].filter(Boolean);
+    const since = s.workingSince != null ? ago(s.workingSince, Date.now()) : "";
+    const working = since && since !== "now" ? `working (${since})` : "working";
+    const counts = [n(s.blocked, "blocked", "needs you"), n(s.working, "working", working), n(s.done, "done", "done")].filter(Boolean);
     const pr = prs.worst && div().id(`prs-${w.id}`).flex_none().cursor_pointer()
       .on_mouse_down("left", (_e, cx) => {
         cx.stop_propagation();
@@ -1028,7 +1028,8 @@ export default class Spaces extends View {
     const dot = n.status === "idle" ? "\u25cb" : "\u25cf";
     const pr = this.prOf(n.address);
     const hovered = this.hoverAgent === n.address;
-    return h_flex().id(`agent-${n.address}`).h(26).flex_none().pl(pad).pr(6).gap(7).items_center().rounded(7)
+    const msg = (n.status === "working" || n.status === "blocked") && n.msg;
+    return v_flex().id(`agent-${n.address}`).flex_none().pl(pad).pr(6).rounded(7)
       .text_size(12.5).text_color(shown ? t.foreground : t.muted).cursor_pointer()
       .when(shown, (el) => el.bg(t.selected))
       .when(!shown, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
@@ -1038,6 +1039,7 @@ export default class Spaces extends View {
       })
       .on_click(() => run(n.helper ? "terminal.peek" : "pane.focus", { terminal: n.address }))
       .on_mouse_down("right", () => openOverlay({ mod: "yasb", kind: "popup", width: 200, height: 170, props: { agentMenu: n.address } }))
+      .child(h_flex().h(26).gap(7).items_center()
       .child(div().flex_none().text_size(10).text_color(tone(t, n.status)).child(dot))
       .child(div().flex_1().min_w(0).truncate().child(n.name))
       .when(n.status === "blocked", (el) => el.child(div().flex_none().text_size(11).text_color(tone(t, "blocked")).child("needs you")))
@@ -1049,7 +1051,8 @@ export default class Spaces extends View {
           cx.stop_propagation();
           openOverlay({ mod: "yasb", kind: "dialog", width: 380, height: 150, props: { confirmClose: n.address } });
         })
-        .child("\u00d7")));
+        .child("\u00d7"))))
+      .when(Boolean(msg), (el) => el.child(div().pl(17).pb(5).mt(-4).text_size(11).text_color(t.dim).truncate().child(msg)));
   }
 
   // A subagent runs inside its Claude session, so a click shows that session.
