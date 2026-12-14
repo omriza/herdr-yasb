@@ -6,7 +6,7 @@ A sidebar for the [Herdr](https://herdr.dev) desktop app. Each space is a panel 
 - Settled tabs go on a folded shelf. Agents you've looked at show as idle.
 - The space header shows the repo and branch when unusual, agent counts, last activity and the PRs of its branches (needs `gh`).
 - Double-click or the chevron folds a space; quiet spaces fold on their own (gear in the header).
-- Right-click an agent: peek, keep as tab, park, settle, mark read or unread, close.
+- Hover an agent for a close button; right-click it: peek, keep as tab, park, settle, mark read or unread, close.
 - Folders, machines and drag to reorder come from [Space Folders](https://github.com/jankeesvw/herdr-space-folders); see `NOTICE`.
 
 Claude Code subagents show under their session when `data/claude-status/<terminal>.json` holds the session's `transcript_path` (written by a Claude Code status line script; Herdr itself doesn't list them).
@@ -14,12 +14,12 @@ Claude Code subagents show under their session when `data/claude-status/<termina
 ## Install
 
 ```sh
-ln -s "$PWD/mods/yasb" ~/.config/herdr-app/mods/yasb
+npm run install-local
 cp layouts/yasb.json ~/.config/herdr-app/layouts/
 herdr-app do layout.switch --name yasb
 ```
 
-Merge the `layout:yasb` section of `keys.json` into `~/.config/herdr-app/keys.json` for alt-up and alt-down between spaces. Herdr doesn't watch inside a symlinked mod, so run `npm run reload` after edits.
+`install-local` checks the imports, runs `herdr-app check` on a staged copy, then swaps it in and keeps the previous copy in `~/.config/herdr-app/mod-backups`. A mod that fails to load can crash Herdr at launch, so it never installs in place. Merge the `layout:yasb` section of `keys.json` into `~/.config/herdr-app/keys.json` for alt-up and alt-down between spaces.
 
 ## Tests
 

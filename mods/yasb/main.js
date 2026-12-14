@@ -994,9 +994,10 @@ export default class Spaces extends View {
     const tree = this.treeOf(w);
     const pad = 30;
     const rows = [];
+    const shown = w.active ? (w.tabs ?? []).find((b) => b.active)?.id : null;
     const add = (n, depth) => {
       this.agentOrder.push(n.address);
-      rows.push(this.agentRow(n, pad + depth * 16, t));
+      rows.push(this.agentRow(n, pad + depth * 16, t, !n.helper && n.tab === shown));
       const subs = this.subagents.get(n.address) ?? [];
       for (const c of n.children) add(c, depth + 1);
       for (const a of subs) if (a.status === "working") rows.push(this.subagentRow(n.address, a, pad + (depth + 1) * 16, t));
@@ -1023,16 +1024,32 @@ export default class Spaces extends View {
     return rows;
   }
 
-  agentRow(n, pad, t) {
-    const dot = n.status === "idle" ? "○" : "●";
-    return h_flex().id(`agent-${n.address}`).h(26).flex_none().pl(pad).pr(8).gap(7).items_center().rounded(7)
-      .text_size(12.5).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+  agentRow(n, pad, t, shown) {
+    const dot = n.status === "idle" ? "\u25cb" : "\u25cf";
+    const pr = this.prOf(n.address);
+    const hovered = this.hoverAgent === n.address;
+    return h_flex().id(`agent-${n.address}`).h(26).flex_none().pl(pad).pr(6).gap(7).items_center().rounded(7)
+      .text_size(12.5).text_color(shown ? t.foreground : t.muted).cursor_pointer()
+      .when(shown, (el) => el.bg(t.selected))
+      .when(!shown, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
+      .on_hover((over, cx) => {
+        if (over) this.hoverAgent = n.address; else if (this.hoverAgent === n.address) this.hoverAgent = null;
+        cx.notify();
+      })
       .on_click(() => run(n.helper ? "terminal.peek" : "pane.focus", { terminal: n.address }))
       .on_mouse_down("right", () => openOverlay({ mod: "yasb", kind: "popup", width: 200, height: 170, props: { agentMenu: n.address } }))
       .child(div().flex_none().text_size(10).text_color(tone(t, n.status)).child(dot))
-      .child(div().min_w(0).truncate().child(n.name))
-      .when(n.status === "blocked", (el) => el.child(div().ml_auto().flex_none().text_size(11).text_color(tone(t, "blocked")).child("needs you")))
-      .when(Boolean(this.prOf(n.address)), (el) => el.child(this.prBadge(`#${this.prOf(n.address).number}`, this.prOf(n.address), t).when(n.status !== "blocked", (b) => b.ml_auto())));
+      .child(div().flex_1().min_w(0).truncate().child(n.name))
+      .when(n.status === "blocked", (el) => el.child(div().flex_none().text_size(11).text_color(tone(t, "blocked")).child("needs you")))
+      .when(Boolean(pr), (el) => el.child(this.prBadge(`#${pr.number}`, pr, t)))
+      .when(hovered, (el) => el.child(div().id(`close-${n.address}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
+        .text_size(13).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "yasb", kind: "dialog", width: 380, height: 150, props: { confirmClose: n.address } });
+        })
+        .child("\u00d7")));
   }
 
   // A subagent runs inside its Claude session, so a click shows that session.

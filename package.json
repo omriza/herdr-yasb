@@ -5,9 +5,11 @@
   "type": "module",
   "description": "Herdr sidebar: folders of spaces, each folding with its agents as a tree.",
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test 'mods/yasb/test/*.test.mjs'",
-    "reload": "touch -h \"${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/yasb\""
+    "install-local": "sh scripts/install.sh"
   }
 }
