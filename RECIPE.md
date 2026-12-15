@@ -1,4 +1,4 @@
-# yasb
+# yasb (Yet Another SideBar)
 
 A sidebar for Herdr: each space is a panel with its agents under it, with folders, machines and drag to reorder from Space Folders. It runs in its own layout, `yasb`, a clone of Herdr's `main` with this mod in place of the spaces list.
 

@@ -5,7 +5,7 @@ import { v_flex, h_flex, TextView } from "gpui-base";
 import { props, shared, setShared, closeOverlay, openOverlay, theme, settings } from "herdr";
 import { newer } from "./model.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 const REPO = "omriza/herdr-yasb";
 const DAY = 24 * 60 * 60 * 1000;
 export const PROMPT = `Update the yasb mod from github.com/${REPO} to its latest release`;

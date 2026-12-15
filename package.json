@@ -1,6 +1,6 @@
 {
   "name": "herdr-yasb",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Herdr sidebar: folders of spaces, each folding with its agents as a tree.",
