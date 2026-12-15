@@ -970,20 +970,36 @@ export default class Spaces extends View {
   settingsView(t) {
     const st = loadSettings();
     const set = (patch, cx) => { saveSettings({ ...st, ...patch }); cx.notify(); };
-    const btn = (id, label, action) => div().id(id).h(26).px(10).flex().items_center().rounded(6).border_1().border_color(t.border)
-      .cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => action(cx)).child(label);
-    return v_flex().id("yasb-settings").size_full().p(18).gap(14).bg(t.popover).text_color(t.foreground).text_size(13)
-      .child(div().font_bold().child("yasb"))
-      .child(h_flex().justify_between().items_center()
-        .child("Fold idle spaces")
-        .child(btn("auto-fold", st.autoFold ? "On" : "Off", (cx) => set({ autoFold: !st.autoFold }, cx))))
-      .child(h_flex().justify_between().items_center().when(!st.autoFold, (el) => el.opacity(0.5))
-        .child("Idle after")
-        .child(h_flex().gap(6).items_center()
-          .child(btn("idle-less", "\u2212", (cx) => set({ idleMinutes: Math.max(5, st.idleMinutes - 5) }, cx)))
-          .child(div().w(64).text_center().child(`${st.idleMinutes} min`))
-          .child(btn("idle-more", "+", (cx) => set({ idleMinutes: Math.min(1440, st.idleMinutes + 5) }, cx)))))
-      .child(div().text_size(11.5).text_color(t.dim).child("A space you open by hand stays open until it has new activity. The space in front never folds."));
+    const tint = (c, a) => (/^#[0-9a-f]{6}$/i.test(c ?? "") ? `${c}${a}` : c);
+    const line = (i, label, help, control, dim = false) => h_flex().gap(16).items_center().justify_between().px(12).py(10).min_h(52)
+      .when(i > 0, (el) => el.border_t_1().border_color(t.border)).when(dim, (el) => el.opacity(0.5))
+      .child(v_flex().flex_1().min_w(0).gap(2).child(div().text_size(12.5).font_medium().child(label))
+        .child(div().text_size(11.5).text_color(t.dim).child(help)))
+      .child(control);
+    const toggle = (id, on, onClick) => div().id(id).flex_none().w(34).h(20).rounded(10).p(2).cursor_pointer()
+      .bg(on ? t.accent : t.border).on_click((_e, cx) => onClick(cx))
+      .child(div().size(16).rounded(8).bg(on ? t.background : t.dim).when(on, (el) => el.ml(14)));
+    const seg = (id, value, options, onPick) => h_flex().flex_none().rounded(6).border_1().border_color(t.border).overflow_hidden()
+      .children(options.map((v, i) => {
+        const on = value === v;
+        return div().id(`${id}-${v}`).px(8).h(24).flex().items_center().text_size(12).cursor_pointer()
+          .when(i > 0, (el) => el.border_l_1().border_color(t.border))
+          .when(on, (el) => el.bg(tint(t.accent, "33")).text_color(t.accent).font_semibold())
+          .when(!on, (el) => el.text_color(t.dim).hover((s) => s.bg(t.hover)))
+          .on_click((_e, cx) => { if (!on) onPick(v, cx); })
+          .child(v < 60 ? `${v}m` : `${v / 60}h`);
+      }));
+    return v_flex().id("yasb-settings").size_full().p(20).gap(16).bg(t.chrome ?? t.popover).text_color(t.foreground).text_size(13)
+      .child(h_flex().items_center().gap(8)
+        .child(v_flex().flex_1().min_w(0).gap(4).child(div().text_size(16).font_semibold().child("yasb settings"))
+          .child(div().text_size(11.5).text_color(t.dim).child("Kept per screen; changes apply at once.")))
+        .child(div().id("settings-close").p(6).rounded(6).cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => closeOverlay(this.settingsOpen.overlay))
+          .child(svg("mods/yasb/icons/x.svg").size(14).text_color(t.dim))))
+      .child(v_flex().rounded(8).bg(t.background).border_1().border_color(t.border).overflow_hidden()
+        .child(line(0, "Fold idle spaces", "A space you open by hand stays open until it has new activity. The space in front never folds.",
+          toggle("auto-fold", st.autoFold, (cx) => set({ autoFold: !st.autoFold }, cx))))
+        .child(line(1, "Idle after", "How long a space stays quiet before it folds.",
+          seg("idle", st.idleMinutes, [15, 30, 60, 120], (v, cx) => set({ idleMinutes: v }, cx)), !st.autoFold)));
   }
 
   // Agents of this computer's spaces only: a remote core's labels and addresses
@@ -1182,7 +1198,7 @@ export default class Spaces extends View {
         .child(h_flex().gap(2)
           .when(!collapsed, el => el.child(div().id("yasb-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click(() => openOverlay({ mod: "yasb", kind: "dialog", width: 360, height: 210, props: { settings: true } })).child("\u2699")))
+            .on_click(() => openOverlay({ mod: "yasb", kind: "dialog", width: 440, height: 250, props: { settings: true } })).child(svg("mods/yasb/icons/gear.svg").size(14))))
           .when(!collapsed, el => el.child(button("folder-new", "folder-plus", () => this.newFolder(null))))
           .child(button("space-new", "plus", () => newSpaceIn(undefined, null)))))
       .child(v_flex().id("folder-list").flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().mode("always")

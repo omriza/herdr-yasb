@@ -6,7 +6,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 stage=$(mktemp -d)/yasb
 node "$repo/scripts/check-imports.mjs" "$repo/mods/yasb"
-mkdir -p "$stage" && cp "$repo"/mods/yasb/*.js "$repo"/mods/yasb/mod.json "$stage"/
+mkdir -p "$stage" && cp -R "$repo"/mods/yasb/*.js "$repo"/mods/yasb/mod.json "$repo"/mods/yasb/icons "$stage"/
 herdr-app check "$stage"
 backup="$home/mod-backups/yasb-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$home/mod-backups"
