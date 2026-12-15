@@ -1,6 +1,6 @@
 # yasb
 
-A sidebar for the [Herdr](https://herdr.dev) desktop app. Each space is a panel with its agents under it:
+Yet another sidebar, this one for the [Herdr](https://herdr.dev) desktop app. Each space is a panel with its agents under it:
 
 - `hc run` helpers nest under the agent that started them; finished ones fold into "N done".
 - Settled tabs go on a folded shelf. Agents you've looked at show as idle.
