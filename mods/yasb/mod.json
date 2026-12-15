@@ -1,7 +1,7 @@
 {
+  "version": "0.2.0",
   "place": "none",
   "title": "yasb",
-  "version": "0.1.0",
   "cloned_from": {
     "name": "spaces",
     "version": "0.1.10"

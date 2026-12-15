@@ -13,13 +13,23 @@ Claude Code subagents show under their session when `data/claude-status/<termina
 
 ## Install
 
+Needs the Herdr desktop app; `gh` for PR badges.
+
+In Herdr, give your agent this:
+
+> Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/omriza/herdr-yasb
+
+It follows [`RECIPE.md`](RECIPE.md). Or by hand:
+
 ```sh
-npm run install-local
-cp layouts/yasb.json ~/.config/herdr-app/layouts/
+git clone https://github.com/omriza/herdr-yasb && cd herdr-yasb
+./install.sh
 herdr-app do layout.switch --name yasb
 ```
 
-`install-local` checks the imports, runs `herdr-app check` on a staged copy, then swaps it in and keeps the previous copy in `~/.config/herdr-app/mod-backups`. A mod that fails to load can crash Herdr at launch, so it never installs in place. Merge the `layout:yasb` section of `keys.json` into `~/.config/herdr-app/keys.json` for alt-up and alt-down between spaces.
+`install.sh` runs `herdr-app check` on a staged copy before it installs, since a mod that fails to load can crash Herdr at launch, and moves any previous copy to `~/.config/herdr-app/mod-backups`. It also copies the `yasb` layout. Merge the `layout:yasb` section of [`keys.json`](keys.json) into `~/.config/herdr-app/keys.json` for alt-up and alt-down between spaces.
+
+When a newer release is out, the sidebar header says so and offers an update prompt for your agent. Turn the daily check off in the settings (gear).
 
 ## Tests
 

@@ -17,6 +17,7 @@ import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, h
 import { spaceTree, summary, ago, prRank, spacePrs, shouldFold, closeScope, parseSubagents, withSeen, seenMark } from "./model.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { PrWatch } from "./pr.js";
+import { Update, available, check, checking, setChecking, openUpdate } from "./update.js";
 
 // A machine's folders live in a file in its home, so every screen showing its
 // spaces shows the same folders: { list: [{ id, name, folded }], of: { spaceId:
@@ -166,6 +167,7 @@ export default class Spaces extends View {
     // As an overlay of the sidebar: a folder's menu, or the dialog editing one.
     const { folderMenu, edit, machine = null, fresh = false, overlay, agentMenu, confirmClose, prList } = props() ?? {};
     if (prList) { this.prList = { list: prList, overlay }; return; }
+    if (props()?.update) { this.update = new Update(); this.update.init(cx); return; }
     if (props()?.settings) { this.settingsOpen = { overlay: props().overlay }; return; }
     if (folderMenu) { this.folderMenu = { id: folderMenu, machine, overlay }; return; }
     if (agentMenu) { this.agentMenu = { address: agentMenu, overlay }; return; }
@@ -225,7 +227,8 @@ export default class Spaces extends View {
     this.pinnedOpen = {}; // space -> its lastActivity when opened by hand; auto-fold waits for new activity
     this.autoFolded = new Set(JSON.parse(localStorage.getItem("yasb.autofolded") ?? "[]"));
     this.helperPlaces = new Map(); // helper -> its last known { space, tab }
-    cx.timer.every(60000, (cx) => { this.autoFold(); cx.notify(); });
+    cx.timer.every(60000, (cx) => { this.autoFold(); check(); cx.notify(); });
+    check();
     cx.timer.every(15000, (cx) => { this.readSessions(cx); this.prWatch.tick(); });
     cx.timer.after(1500, (cx) => { this.readSessions(cx); this.prWatch.tick(); });
     cx.timer.every(5000, (cx) => this.readSubagents(cx));
@@ -999,7 +1002,9 @@ export default class Spaces extends View {
         .child(line(0, "Fold idle spaces", "A space you open by hand stays open until it has new activity. The space in front never folds.",
           toggle("auto-fold", st.autoFold, (cx) => set({ autoFold: !st.autoFold }, cx))))
         .child(line(1, "Idle after", "How long a space stays quiet before it folds.",
-          seg("idle", st.idleMinutes, [15, 30, 60, 120], (v, cx) => set({ idleMinutes: v }, cx)), !st.autoFold)));
+          seg("idle", st.idleMinutes, [15, 30, 60, 120], (v, cx) => set({ idleMinutes: v }, cx)), !st.autoFold))
+        .child(line(2, "Check for new releases", "Once a day, asks GitHub for the latest yasb release.",
+          toggle("update-check", checking(), (cx) => { setChecking(!checking()); cx.notify(); }))));
   }
 
   // Agents of this computer's spaces only: a remote core's labels and addresses
@@ -1160,6 +1165,7 @@ export default class Spaces extends View {
     const t = theme();
     if (this.folderMenu) return this.folderMenuView(t);
     if (this.agentMenu) return this.agentMenuView(t);
+    if (this.update) return this.update.render();
     if (this.prList) return this.prListView(t);
     if (this.settingsOpen) return this.settingsView(t);
     if (this.confirming) return this.confirmView(t);
@@ -1194,11 +1200,16 @@ export default class Spaces extends View {
     this.prWatch.commit();
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
-        .when(!collapsed, el => el.child("Spaces"))
+        .when(!collapsed, el => {
+          const latest = available();
+          return el.child(latest
+            ? div().id("yasb-update-notice").text_color(t.accent).cursor_pointer().hover(s => s.opacity(0.8)).on_click(() => openUpdate()).child(`\u25cf yasb ${latest.tag} is out`)
+            : "Spaces");
+        })
         .child(h_flex().gap(2)
           .when(!collapsed, el => el.child(div().id("yasb-gear").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click(() => openOverlay({ mod: "yasb", kind: "dialog", width: 440, height: 250, props: { settings: true } })).child(svg("mods/yasb/icons/gear.svg").size(14))))
+            .on_click(() => openOverlay({ mod: "yasb", kind: "dialog", width: 440, height: 320, props: { settings: true } })).child(svg("mods/yasb/icons/gear.svg").size(14))))
           .when(!collapsed, el => el.child(button("folder-new", "folder-plus", () => this.newFolder(null))))
           .child(button("space-new", "plus", () => newSpaceIn(undefined, null)))))
       .child(v_flex().id("folder-list").flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().mode("always")

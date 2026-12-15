@@ -155,3 +155,11 @@ export function seenMark(term, read) {
   if (!Number.isInteger(turn) || (!read && turn < 1)) return null;
   return ["label", term.address, `herdr.seen=${read ? turn : turn - 1}`];
 }
+
+// Whether release tag a is newer than version b ("v0.2.0" vs "0.1.0").
+export function newer(a, b) {
+  const parts = (v) => String(v).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+}

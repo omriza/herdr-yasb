@@ -1,15 +1,19 @@
 {
   "name": "herdr-yasb",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Herdr sidebar: folders of spaces, each folding with its agents as a tree.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omriza/herdr-yasb.git"
+  },
   "license": "MIT",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "test": "node --test 'mods/yasb/test/*.test.mjs'",
-    "install-local": "sh scripts/install.sh"
+    "install-local": "sh install.sh"
   }
 }

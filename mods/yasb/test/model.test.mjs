@@ -216,3 +216,21 @@ test("an agent's node carries the message it reported to Herdr", () => {
   const { live } = spaceTree("S", [t1, term("t2")], [tab("T")]);
   assert.deepEqual(live.map((n) => n.msg), ["running the probe", null]);
 });
+
+test("newer compares release tags", async () => {
+  const { newer } = await import("../model.js");
+  assert.equal(newer("v0.2.0", "0.1.0"), true);
+  assert.equal(newer("v0.1.10", "0.1.9"), true);
+  assert.equal(newer("v0.2.0", "0.2.0"), false);
+  assert.equal(newer("v0.1.0", "0.2.0"), false);
+});
+
+test("the version is the same everywhere", async () => {
+  const fs = await import("node:fs");
+  const here = new URL("../", import.meta.url);
+  const pkg = JSON.parse(fs.readFileSync(new URL("../../package.json", here), "utf8")).version;
+  const mod = JSON.parse(fs.readFileSync(new URL("mod.json", here), "utf8")).version;
+  const code = fs.readFileSync(new URL("update.js", here), "utf8").match(/VERSION = "([^"]+)"/)?.[1];
+  assert.equal(mod, pkg);
+  assert.equal(code, pkg);
+});
