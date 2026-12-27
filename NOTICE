@@ -2,3 +2,5 @@ yasb started as a copy of Space Folders by Jankees van Woezik
 (https://github.com/jankeesvw/herdr-space-folders, commit 43e5a2b), MIT, see LICENSE.
 Space Folders started as a copy of the spaces mod that ships with Herdr
 (https://herdr.dev); that code keeps the Apache License 2.0, see LICENSE-APACHE.
+Moving a dropped tab to a space (moveTab) comes from herdr-tab-drag by ascendedent
+(https://github.com/ascendedent/herdr-tab-drag), Apache License 2.0, see LICENSE-APACHE.

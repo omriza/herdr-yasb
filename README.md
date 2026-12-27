@@ -11,6 +11,7 @@ Each space is a panel with its agents under it:
 - The space header shows the repo and branch when unusual, agent counts, how long agents have been working, last activity and the open PRs of its branches (needs `gh`). Working agents show the line they last reported to Herdr.
 - Double-click or the chevron folds a space; quiet spaces fold on their own (gear in the header).
 - Hover an agent for a close button; right-click it: peek, keep as tab, park, settle, mark read or unread, close.
+- Drop a tab dragged out of the tab bar on a space to move it there; its program keeps running. Herdr's own tab bar can't drag tabs out, so this needs one that can, such as `drag-tabs` from [herdr-tab-drag](https://github.com/ascendedent/herdr-tab-drag). Tabs split into several panes, and spaces on other machines, are refused.
 - Folders, machines and drag to reorder come from [Space Folders](https://github.com/jankeesvw/herdr-space-folders); see `NOTICE`.
 
 Claude Code subagents show under their session when `data/claude-status/<terminal>.json` holds the session's `transcript_path` (written by a Claude Code status line script; Herdr itself doesn't list them).

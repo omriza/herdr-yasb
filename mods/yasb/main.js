@@ -13,7 +13,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, terminals, agents, setAgentOrder, appHome, readTextFile } from "herdr";
+import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, notify, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, terminals, agents, setAgentOrder, appHome, readTextFile } from "herdr";
 import { spaceTree, summary, ago, prRank, spacePrs, shouldFold, closeScope, parseSubagents, withSeen, seenMark } from "./model.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { PrWatch } from "./pr.js";
@@ -124,6 +124,33 @@ function find(node, id) {
 }
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
+// A running tab moved to another space on its machine. Herdr has no command for it
+// (herdrdev/herdr-app#192): park its terminal, then label it for the space, which adopts it
+// as a new tab. From ascendedent/herdr-tab-drag (Apache-2.0).
+async function moveTab(tabId, space) {
+  const from = spaces().find(s => s.tabs.some(c => c.id === tabId));
+  const tab = from?.tabs.find(c => c.id === tabId);
+  if (!tab) throw new Error("That tab is gone.");
+  if ((from.machine ?? null) !== (space.machine ?? null)) throw new Error("A tab cannot move to a space on another machine.");
+  const mine = panes().filter(p => p.tab === tabId);
+  if (mine.length !== 1 || !mine[0].terminal) throw new Error("A split tab cannot be moved: it would lose its split.");
+  const address = mine[0].terminal;
+  const core = async (args) => { const r = await hc(args); if (r.code !== 0) throw new Error(r.stderr.trim() || `hc ${args[0]} failed`); return r.stdout; };
+  const id = "tb" + Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  const here = () => spaces().some(s => s.id === space.id && s.tabs.some(c => c.id === id));
+  run("terminal.park", { terminal: address });
+  // park answers before it applies: wait until the core drops the old tab label.
+  for (let i = 0; i < 40 && JSON.parse(await core(["get", address])).labels?.["herdr.tab"]; i++) await exec("sleep", ["0.1"]);
+  await core(["label", address, `herdr.space=${space.id.split("/").pop()}`, `herdr.tab=${id}`]);
+  for (let i = 0; i < 40 && !here(); i++) await exec("sleep", ["0.1"]);
+  if (!here()) throw new Error(`It is still running (${address}) but has no tab: keep it as a tab from its agent's menu.`);
+  if (tab.named) run("tab.rename", { id, name: tab.name });
+}
+
+// A window-level pointer event inside the element it was registered on.
+const inside = (e) => Boolean(e.local_position && e.bounds) && e.local_position.x >= 0 && e.local_position.y >= 0
+  && e.local_position.x <= e.bounds.width && e.local_position.y <= e.bounds.height;
+
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -216,6 +243,7 @@ export default class Spaces extends View {
     this.coming = {}; // a new space -> { at, from: this.front then }
     this.pressed = null;
     this.over = null;
+    this.tabOver = null; // a space a dragged tab is over
     this.machines = [];
     this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
     this.spaceFolded = new Set(JSON.parse(localStorage.getItem("yasb.folded") ?? "[]"));
@@ -772,11 +800,41 @@ export default class Spaces extends View {
       .children(this.agentRows(r, t));
   }
 
+  // A tab dragged out of the tab bar (shared "tabdrag", set by the tab bar mod). Rows hit-test
+  // window events: the chip following the pointer is an overlay that covers them.
+  hoverTab(w, e, cx) {
+    if (!shared("tabdrag")?.tab) return;
+    const over = inside(e) ? w.id : this.tabOver === w.id ? null : this.tabOver;
+    if (over !== this.tabOver) { this.tabOver = over; cx.notify(); }
+  }
+
+  dropTab(w, e, cx) {
+    const tab = shared("tabdrag")?.tab;
+    if (!tab || !inside(e)) return;
+    this.tabOver = null;
+    setShared("tabdrag", null);
+    if (w.tabs.some(c => c.id === tab)) return;
+    cx.spawn(async () => {
+      try {
+        await moveTab(tab, w);
+        notify({ title: `Moved to ${w.name}`, body: "The tab kept running.", level: "success", timeout: 5000 });
+      } catch (err) { notify({ title: "Tab not moved", body: String(err?.message ?? err), level: "warning", timeout: 12000 }); }
+    });
+  }
+
+  tabTarget(el, w, t) {
+    return el
+      .when(this.tabOver === w.id && Boolean(shared("tabdrag")?.tab), (row) => row.bg(t.selected)
+        .child(div().absolute().left(0).top(4).bottom(4).w(2).rounded(1).bg(t.accent)))
+      .on_window_mouse_move((e, cx) => this.hoverTab(w, e, cx))
+      .on_window_mouse_up("left", (e, cx) => this.dropTab(w, e, cx));
+  }
+
   row({ w, i, g }, t) {
     const on = w.active;
     const fill = this.spaceFill(w, t);
     const info = this.spaceInfo(w, t);
-    return v_flex()
+    return this.tabTarget(v_flex(), w, t)
       .relative()
       .id(`space-${w.id}`)
       .pl(11)
@@ -1148,12 +1206,13 @@ export default class Spaces extends View {
   }
 
   compact({ w, i }, t) {
-    return h_flex()
+    return this.tabTarget(h_flex(), w, t)
       .id(`space-${w.id}`)
       .h(26)
       .flex_none()
       .justify_center()
       .gap(4)
+      .relative()
       .when(w.active, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("space.select", { id: w.id }))
@@ -1199,6 +1258,12 @@ export default class Spaces extends View {
     setAgentOrder(this.agentOrder);
     this.prWatch.commit();
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+      // A dragged tab let go anywhere but on a space (or a release this window never saw).
+      .on_window_mouse_move((e, cx) => {
+        if (e.pressed_button === "left" || !shared("tabdrag")) return;
+        setShared("tabdrag", null);
+        if (this.tabOver) { this.tabOver = null; cx.notify(); }
+      })
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(!collapsed, el => {
           const latest = available();
