@@ -14,9 +14,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, notify, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, terminals, agents, setAgentOrder, appHome, readTextFile } from "herdr";
-import { spaceTree, summary, ago, prRank, spacePrs, shouldFold, closeScope, parseSubagents, withSeen, seenMark } from "./model.js";
+import { spaceTree, summary, ago, shouldFold, closeScope, parseSubagents, withSeen, seenMark } from "./model.js";
 import { loadSettings, saveSettings } from "./settings.js";
-import { PrWatch } from "./pr.js";
 import { Update, available, check, checking, setChecking, openUpdate } from "./update.js";
 
 // A machine's folders live in a file in its home, so every screen showing its
@@ -192,8 +191,7 @@ const lastPart = (p) => {
 export default class Spaces extends View {
   init(_props, cx) {
     // As an overlay of the sidebar: a folder's menu, or the dialog editing one.
-    const { folderMenu, edit, machine = null, fresh = false, overlay, agentMenu, confirmClose, prList } = props() ?? {};
-    if (prList) { this.prList = { list: prList, overlay }; return; }
+    const { folderMenu, edit, machine = null, fresh = false, overlay, agentMenu, confirmClose } = props() ?? {};
     if (props()?.update) { this.update = new Update(); this.update.init(cx); return; }
     if (props()?.settings) { this.settingsOpen = { overlay: props().overlay }; return; }
     if (folderMenu) { this.folderMenu = { id: folderMenu, machine, overlay }; return; }
@@ -251,14 +249,13 @@ export default class Spaces extends View {
     this.doneOpen = new Set(); // agents whose "N done" helpers are shown
     this.sessions = new Map(); // address -> its Claude session folder (transcript path without .jsonl)
     this.subagents = new Map(); // address -> Claude Code subagents of its session
-    this.prWatch = new PrWatch(() => cx.notify(), exec);
     this.pinnedOpen = {}; // space -> its lastActivity when opened by hand; auto-fold waits for new activity
     this.autoFolded = new Set(JSON.parse(localStorage.getItem("yasb.autofolded") ?? "[]"));
     this.helperPlaces = new Map(); // helper -> its last known { space, tab }
     cx.timer.every(60000, (cx) => { this.autoFold(); check(); cx.notify(); });
     check();
-    cx.timer.every(15000, (cx) => { this.readSessions(cx); this.prWatch.tick(); });
-    cx.timer.after(1500, (cx) => { this.readSessions(cx); this.prWatch.tick(); });
+    cx.timer.every(15000, (cx) => this.readSessions(cx));
+    cx.timer.after(1500, (cx) => this.readSessions(cx));
     cx.timer.every(5000, (cx) => this.readSubagents(cx));
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
@@ -791,10 +788,10 @@ export default class Spaces extends View {
     return color.startsWith("#") ? color : (MARK[color] ?? t[color]);
   }
 
-  // One panel per space: its header and its agents, with a stripe in the space's color.
+  // Each space sits flat on the sidebar with a stripe in its color; only the active one is shaded.
   spaceGroup(r, t) {
-    return v_flex().relative().id(`group-${r.w.id}`).flex_none().ml(indent(r.folder, r.nested) - 8).mt(6).pb(2)
-      .rounded(8).overflow_hidden().bg(t.background)
+    return v_flex().relative().id(`group-${r.w.id}`).flex_none().ml(indent(r.folder, r.nested) - 8).mt(4).pb(2)
+      .rounded(8).overflow_hidden().when(r.w.active, (el) => el.bg(t.selected))
       .child(div().absolute().left(0).top(0).bottom(0).w(3).bg(this.spaceFill(r.w, t)))
       .child(this.row(r, t))
       .children(this.agentRows(r, t));
@@ -832,7 +829,6 @@ export default class Spaces extends View {
 
   row({ w, i, g }, t) {
     const on = w.active;
-    const fill = this.spaceFill(w, t);
     const info = this.spaceInfo(w, t);
     return this.tabTarget(v_flex(), w, t)
       .relative()
@@ -842,7 +838,6 @@ export default class Spaces extends View {
       .py(7)
       .gap(3)
       .flex_none()
-      .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === i && this.over !== i, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === i && this.pressed !== i, (el) => el.child(
@@ -883,15 +878,12 @@ export default class Spaces extends View {
           .child(div().id(`fold-${w.id}`).w(10).flex_none().text_size(10).text_color(t.dim).cursor_pointer()
             .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.toggleSpace(w.id); cx.notify(); })
             .child(this.spaceFolded.has(w.id) ? "\u25b8" : "\u25be"))
-          .child((h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
           .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(t.foreground).child(w.name))
           .when(Boolean(info?.when), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(info.when))),
       )
-      .when(Boolean(g), (el) => el.child(h_flex().pl(37).min_w(0).gap(6).items_center()
-        .child(this.gitTail(g, w.name, t))
-        .when(Boolean(info?.pr), (row) => row.child(info.pr))))
-      .when(!g && Boolean(info?.pr), (el) => el.child(h_flex().pl(37).child(info.pr)))
-      .when(Boolean(info?.counts.length), (el) => el.child(h_flex().pl(37).gap(10).items_center().text_size(11)
+      .when(Boolean(g), (el) => el.child(h_flex().pl(19).min_w(0).gap(6).items_center()
+        .child(this.gitTail(g, w.name, t))))
+      .when(Boolean(info?.counts.length), (el) => el.child(h_flex().pl(19).gap(10).items_center().text_size(11)
         .children(info.counts)));
   }
 
@@ -932,61 +924,16 @@ export default class Spaces extends View {
     if (JSON.stringify([...next]) !== JSON.stringify([...this.subagents])) { this.subagents = next; cx.notify(); }
   }
 
-  prOf(address) {
-    const p = this.panesByTerm?.get(address);
-    return p ? this.prWatch?.get(p.cwd, p.branch) : null;
-  }
-
-  // Every folder and branch the space's agent panes are on.
-  spacePrList(tree) {
-    const places = [], prs = [];
-    const walk = (ns) => { for (const n of ns) { const p = this.panesByTerm.get(n.address); if (p) places.push({ cwd: p.cwd, branch: p.branch }); walk(n.children); walk(n.finished); } };
-    walk([...tree.live, ...tree.settled]);
-    this.prWatch.want(places);
-    for (const p of places) prs.push(this.prWatch.get(p.cwd, p.branch));
-    return spacePrs(prs);
-  }
-
-  prColor(pr, t) {
-    return [t.ansi1, t.ansi3, t.ansi2, t.dim][prRank(pr)] ?? t.dim;
-  }
-
-  prBadge(label, pr, t) {
-    return div().flex_none().px(3).rounded(4).border_1().border_color(this.prColor(pr, t)).text_size(10).text_color(this.prColor(pr, t)).child(label);
-  }
-
-  // The card's lines below the name: PRs, counts by state, last activity.
+  // The card's lines below the name: counts by state, last activity.
   spaceInfo(w, t) {
     if (w.machine) return null;
     const tree = this.treeOf(w);
     const s = summary(tree, w.tabs ?? []);
-    const prs = this.spacePrList(tree);
     const n = (count, status, word) => count > 0 ? div().flex_none().text_color(tone(t, status)).child(`\u25cf ${count} ${word}`) : null;
     const since = s.workingSince != null ? ago(s.workingSince, Date.now()) : "";
     const working = since && since !== "now" ? `working (${since})` : "working";
     const counts = [n(s.blocked, "blocked", "needs you"), n(s.working, "working", working), n(s.done, "done", "done")].filter(Boolean);
-    const pr = prs.worst && div().id(`prs-${w.id}`).flex_none().cursor_pointer()
-      .on_mouse_down("left", (_e, cx) => {
-        cx.stop_propagation();
-        const list = prs.list.map((p) => ({ number: p.number, title: p.title, url: p.url, rank: prRank(p) }));
-        openOverlay({ mod: "yasb", kind: "popup", width: 340, height: 40 + list.length * 46, props: { prList: list } });
-      })
-      .child(this.prBadge(prs.list.length === 1 ? `#${prs.worst.number}` : `${prs.list.length} PRs`, prs.worst, t));
-    return { counts, pr, when: ago(s.lastActivity, Date.now()) };
-  }
-
-  prListView(t) {
-    const { list, overlay } = this.prList;
-    const color = (r) => [t.ansi1, t.ansi3, t.ansi2, t.dim][r] ?? t.dim;
-    const word = ["conflicts or checks failed", "changes requested", "open", "draft"];
-    return v_flex().id("pr-list").size_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.5)
-      .children(list.map((p) => v_flex().id(`pr-${p.number}`).px(10).py(6).rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
-        .on_click(() => { closeOverlay(overlay); if (/^https:\/\//.test(p.url)) exec("open", [p.url]); })
-        .child(h_flex().gap(8).items_center()
-          .child(div().flex_none().text_color(color(p.rank)).child("●"))
-          .child(div().flex_none().text_color(t.dim).child(`#${p.number}`))
-          .child(div().min_w(0).truncate().child(p.title)))
-        .child(div().pl(18).text_size(11).text_color(color(p.rank)).child(word[p.rank] ?? ""))));
+    return { counts, when: ago(s.lastActivity, Date.now()) };
   }
 
   // ---- agents under spaces ----
@@ -1105,7 +1052,6 @@ export default class Spaces extends View {
 
   agentRow(n, pad, t, shown) {
     const dot = n.status === "idle" ? "\u25cb" : "\u25cf";
-    const pr = this.prOf(n.address);
     const hovered = this.hoverAgent === n.address;
     const msg = (n.status === "working" || n.status === "blocked") && n.msg;
     return v_flex().id(`agent-${n.address}`).flex_none().pl(pad).pr(6).rounded(7)
@@ -1122,7 +1068,6 @@ export default class Spaces extends View {
       .child(div().flex_none().text_size(10).text_color(tone(t, n.status)).child(dot))
       .child(div().flex_1().min_w(0).truncate().child(n.name))
       .when(n.status === "blocked", (el) => el.child(div().flex_none().text_size(11).text_color(tone(t, "blocked")).child("needs you")))
-      .when(Boolean(pr), (el) => el.child(this.prBadge(`#${pr.number}`, pr, t)))
       .when(hovered, (el) => el.child(div().id(`close-${n.address}`).flex_none().size(18).flex().items_center().justify_center().rounded(4)
         .text_size(13).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -1225,7 +1170,6 @@ export default class Spaces extends View {
     if (this.folderMenu) return this.folderMenuView(t);
     if (this.agentMenu) return this.agentMenuView(t);
     if (this.update) return this.update.render();
-    if (this.prList) return this.prListView(t);
     if (this.settingsOpen) return this.settingsView(t);
     if (this.confirming) return this.confirmView(t);
     this.terms = withSeen(terminals(), agents());
@@ -1256,7 +1200,6 @@ export default class Spaces extends View {
     const seen = [], rows = this.grouped(t, collapsed, seen);
     this.seen = seen;
     setAgentOrder(this.agentOrder);
-    this.prWatch.commit();
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       // A dragged tab let go anywhere but on a space (or a release this window never saw).
       .on_window_mouse_move((e, cx) => {
