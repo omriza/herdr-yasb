@@ -64,9 +64,10 @@ function* walk(nodes) {
 
 /** Space-wide numbers for its card. */
 export function summary(tree, tabs) {
-  const s = { working: 0, blocked: 0, done: 0, lastActivity: null, workingSince: null };
+  const s = { working: 0, blocked: 0, done: 0, idle: 0, lastActivity: null, workingSince: null };
   for (const n of walk([...tree.live, ...tree.settled])) {
-    if (n.status in s) s[n.status]++;
+    if (n.status === "working" || n.status === "blocked" || n.status === "done") s[n.status]++;
+    else s.idle++;
   }
   for (const t of tabs) {
     if (t.changed_at != null && t.changed_at > (s.lastActivity ?? -Infinity)) s.lastActivity = t.changed_at;

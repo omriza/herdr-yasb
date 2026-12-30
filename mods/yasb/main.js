@@ -833,10 +833,10 @@ export default class Spaces extends View {
     return this.tabTarget(v_flex(), w, t)
       .relative()
       .id(`space-${w.id}`)
+      .h(62)
       .pl(11)
       .pr(8)
-      .py(7)
-      .gap(3)
+      .justify_center()
       .flex_none()
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === i && this.over !== i, (el) => el.opacity(0.5))
@@ -872,6 +872,7 @@ export default class Spaces extends View {
       .on_mouse_down("right", () => this.menu(w))
       .child(
         h_flex()
+          .h(20)
           .min_w(0)
           .gap(9)
           .items_center()
@@ -881,10 +882,9 @@ export default class Spaces extends View {
           .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(t.foreground).child(w.name))
           .when(Boolean(info?.when), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(info.when))),
       )
-      .when(Boolean(g), (el) => el.child(h_flex().pl(19).min_w(0).gap(6).items_center()
-        .child(this.gitTail(g, w.name, t))))
-      .when(Boolean(info?.counts.length), (el) => el.child(h_flex().pl(19).gap(10).items_center().text_size(11)
-        .children(info.counts)));
+      // Always three lines, so every space row is the same height.
+      .child(h_flex().h(16).pl(19).min_w(0).gap(6).items_center().when(Boolean(g), (el) => el.child(this.gitTail(g, w.name, t))))
+      .child(h_flex().h(16).pl(19).min_w(0).gap(10).items_center().text_size(11).children(info?.counts ?? []));
   }
 
 
@@ -924,7 +924,7 @@ export default class Spaces extends View {
     if (JSON.stringify([...next]) !== JSON.stringify([...this.subagents])) { this.subagents = next; cx.notify(); }
   }
 
-  // The card's lines below the name: counts by state, last activity.
+  // Every state with its count, idle included even at zero; plus last activity.
   spaceInfo(w, t) {
     if (w.machine) return null;
     const tree = this.treeOf(w);
@@ -933,6 +933,7 @@ export default class Spaces extends View {
     const since = s.workingSince != null ? ago(s.workingSince, Date.now()) : "";
     const working = since && since !== "now" ? `working (${since})` : "working";
     const counts = [n(s.blocked, "blocked", "needs you"), n(s.working, "working", working), n(s.done, "done", "done")].filter(Boolean);
+    if (s.idle > 0 || !counts.length) counts.push(div().flex_none().text_color(tone(t, "idle")).child(`\u25cf ${s.idle} idle`));
     return { counts, when: ago(s.lastActivity, Date.now()) };
   }
 

@@ -8,7 +8,7 @@ Each space sits flat on the sidebar with a stripe in its color and its agents un
 
 - `hc run` helpers nest under the agent that started them; finished ones fold into "N done".
 - Settled tabs go on a folded shelf. Agents you've looked at show as idle.
-- The space header shows the repo and branch when unusual, agent counts, how long agents have been working, and last activity. Working agents show the line they last reported to Herdr.
+- Every space header is three lines of the same height: name and last activity; repo and branch when unusual; how many agents need you, are working (and for how long), are done and are idle. Working agents show the line they last reported to Herdr.
 - Double-click or the chevron folds a space; quiet spaces fold on their own (gear in the header).
 - Hover an agent for a close button; right-click it: peek, keep as tab, park, settle, mark read or unread, close.
 - Drop a tab dragged out of the tab bar on a space to move it there; its program keeps running. Herdr's own tab bar can't drag tabs out, so this needs one that can, such as `drag-tabs` from [herdr-tab-drag](https://github.com/ascendedent/herdr-tab-drag). Tabs split into several panes, and spaces on other machines, are refused.

@@ -85,6 +85,12 @@ test("counts by state", () => {
   assert.deepEqual([s.working, s.blocked, s.done], [1, 1, 2]);
 });
 
+test("idle is every other session", () => {
+  const tree = treeOf([node("t1", "working", [node("t2", "idle")], [node("t4", "idle")])], [node("t5", "done"), node("t6", "unknown")]);
+  assert.equal(summary(tree, []).idle, 3);
+  assert.equal(summary(treeOf([]), []).idle, 0);
+});
+
 test("last activity is newest tab change", () => {
   const s = summary(treeOf([]), [{ changed_at: 5 }, { changed_at: null }, { changed_at: 9 }]);
   assert.equal(s.lastActivity, 9);
