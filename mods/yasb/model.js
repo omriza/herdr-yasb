@@ -62,13 +62,21 @@ function* walk(nodes) {
   for (const n of nodes) { yield n; yield* walk(n.children); yield* walk(n.finished); }
 }
 
-/** Space-wide numbers for its card. */
-export function summary(tree, tabs) {
+const ACTIVE = new Set(["working", "blocked", "done"]);
+
+/** The open terminals of a space's tabs, with or without an agent status; helpers excluded. */
+export function openSessions(spaceId, terms, tabs) {
+  const ids = new Set(tabs.map((t) => t.id));
+  return terms.filter((t) => t.state !== "finished" && t.labels?.[SPACE] === spaceId && ids.has(t.labels?.[TAB]));
+}
+
+/** Space-wide numbers for its card. Idle is the open sessions that aren't active. */
+export function summary(tree, tabs, sessions = []) {
   const s = { working: 0, blocked: 0, done: 0, idle: 0, lastActivity: null, workingSince: null };
   for (const n of walk([...tree.live, ...tree.settled])) {
-    if (n.status === "working" || n.status === "blocked" || n.status === "done") s[n.status]++;
-    else s.idle++;
+    if (ACTIVE.has(n.status)) s[n.status]++;
   }
+  s.idle = sessions.filter((t) => !ACTIVE.has(t.status)).length;
   for (const t of tabs) {
     if (t.changed_at != null && t.changed_at > (s.lastActivity ?? -Infinity)) s.lastActivity = t.changed_at;
     if (t.working_since != null && t.working_since < (s.workingSince ?? Infinity)) s.workingSince = t.working_since;

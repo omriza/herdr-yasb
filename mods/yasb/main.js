@@ -14,7 +14,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, notify, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, terminals, agents, setAgentOrder, appHome, readTextFile } from "herdr";
-import { spaceTree, summary, ago, shouldFold, closeScope, parseSubagents, withSeen, seenMark } from "./model.js";
+import { spaceTree, summary, openSessions, ago, shouldFold, closeScope, parseSubagents, withSeen, seenMark } from "./model.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { Update, available, check, checking, setChecking, openUpdate } from "./update.js";
 
@@ -928,7 +928,7 @@ export default class Spaces extends View {
   spaceInfo(w, t) {
     if (w.machine) return null;
     const tree = this.treeOf(w);
-    const s = summary(tree, w.tabs ?? []);
+    const s = summary(tree, w.tabs ?? [], openSessions(w.id, this.terms ?? [], w.tabs ?? []));
     const n = (count, status, word) => count > 0 ? div().flex_none().text_color(tone(t, status)).child(`\u25cf ${count} ${word}`) : null;
     const since = s.workingSince != null ? ago(s.workingSince, Date.now()) : "";
     const working = since && since !== "now" ? `working (${since})` : "working";

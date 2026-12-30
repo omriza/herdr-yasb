@@ -85,9 +85,27 @@ test("counts by state", () => {
   assert.deepEqual([s.working, s.blocked, s.done], [1, 1, 2]);
 });
 
-test("idle is every other session", () => {
-  const tree = treeOf([node("t1", "working", [node("t2", "idle")], [node("t4", "idle")])], [node("t5", "done"), node("t6", "unknown")]);
-  assert.equal(summary(tree, []).idle, 3);
+import { openSessions } from "../model.js";
+
+const sess = (address, status, labels, o = {}) => ({ address, status, state: "live", labels, ...o });
+const inTab = (tab, space = "s1") => ({ "herdr.space": space, "herdr.tab": tab });
+
+test("open sessions: terminals in the space's tabs, not helpers, other spaces or finished ones", () => {
+  const terms = [
+    sess("t1", "working", inTab("a")),
+    sess("t2", null, inTab("a")),
+    sess("t3", "idle", {}, { parent: "t1" }),
+    sess("t4", "idle", inTab("b", "s2")),
+    sess("t5", "done", inTab("a"), { state: "finished" }),
+    sess("t6", "idle", inTab("gone")),
+  ];
+  assert.deepEqual(openSessions("s1", terms, [{ id: "a" }]).map((t) => t.address), ["t1", "t2"]);
+});
+
+test("idle counts open sessions not blocked, working or done, including ones with no status", () => {
+  const tree = treeOf([node("t1", "working", [node("t3", "idle")], [node("t4", "idle"), node("t7", "idle")])]);
+  const sessions = [sess("t1", "working"), sess("t2", null), sess("t5", "idle"), sess("t6", "done")];
+  assert.equal(summary(tree, [], sessions).idle, 2);
   assert.equal(summary(treeOf([]), []).idle, 0);
 });
 
