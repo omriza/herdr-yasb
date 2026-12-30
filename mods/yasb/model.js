@@ -91,22 +91,6 @@ export function ago(ms, now) {
   return `${Math.floor(m / 1440)}d`;
 }
 
-/** 0 conflicts or failed checks, 1 changes requested, 2 open, 3 draft, 4 merged or closed. */
-export function prRank(pr) {
-  if (pr.state === "MERGED" || pr.state === "CLOSED") return 4;
-  if (pr.mergeStateStatus === "DIRTY" || pr.failed) return 0;
-  if (pr.reviewDecision === "CHANGES_REQUESTED") return 1;
-  return pr.isDraft ? 3 : 2;
-}
-
-/** A space's open PRs, worst first. */
-export function spacePrs(prs) {
-  const byUrl = new Map();
-  for (const p of prs) if (p && prRank(p) < 4) byUrl.set(p.url, p);
-  const list = [...byUrl.values()].sort((a, b) => prRank(a) - prRank(b) || a.number - b.number);
-  return { list, worst: list[0] ?? null };
-}
-
 /** What closing `address` ends: its whole tab (other terminals in it and their
  *  helpers), or for a helper, the helpers under it. */
 export function closeScope(terms, address) {

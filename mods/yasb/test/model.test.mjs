@@ -120,36 +120,6 @@ test("ago formats", () => {
   assert.equal(ago(null, now), "");
 });
 
-import { prRank, spacePrs } from "../model.js";
-
-const pr = (number, o = {}) => ({ number, url: `u${number}`, title: `pr ${number}`, state: "OPEN", isDraft: false, reviewDecision: "", mergeStateStatus: "CLEAN", failed: false, ...o });
-
-test("pr rank order", () => {
-  assert.equal(prRank(pr(1, { mergeStateStatus: "DIRTY" })), 0);
-  assert.equal(prRank(pr(1, { failed: true })), 0);
-  assert.equal(prRank(pr(1, { reviewDecision: "CHANGES_REQUESTED" })), 1);
-  assert.equal(prRank(pr(1)), 2);
-  assert.equal(prRank(pr(1, { isDraft: true })), 3);
-  assert.equal(prRank(pr(1, { state: "MERGED" })), 4);
-  assert.equal(prRank(pr(1, { state: "CLOSED", failed: true })), 4);
-});
-
-test("dedupe by url", () => {
-  assert.deepEqual(spacePrs([pr(5), pr(5), pr(6)]).list.map((p) => p.number), [5, 6]);
-});
-
-test("merged and closed drop", () => {
-  const r = spacePrs([pr(1, { state: "MERGED" }), pr(2, { state: "CLOSED" })]);
-  assert.deepEqual(r.list, []);
-  assert.equal(r.worst, null);
-});
-
-test("worst first", () => {
-  const r = spacePrs([pr(9), pr(3, { isDraft: true }), pr(7, { failed: true }), pr(2)]);
-  assert.deepEqual(r.list.map((p) => p.number), [7, 2, 9, 3]);
-  assert.equal(r.worst.number, 7);
-});
-
 import { closeScope } from "../model.js";
 
 test("orphaned helper keeps its last known place", () => {

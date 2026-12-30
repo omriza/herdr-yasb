@@ -23,7 +23,7 @@ The sidebar offers *Update the yasb mod from github.com/omriza/herdr-yasb to its
 ## Built from
 
 - `mod.json`: `"place": "none"` (the layout places it) and `"version"`.
-- `main.js`: the view. `model.js`: pure functions `node --test` runs (agent tree, summaries, folding, subagents, seen state, version compare). `pr.js`: open PRs of each branch through `gh`. `settings.js`: settings in the mod's `localStorage`. `update.js`: the daily release check and the update dialog.
+- `main.js`: the view. `model.js`: pure functions `node --test` runs (agent tree, summaries, folding, subagents, seen state, version compare). `settings.js`: settings in the mod's `localStorage`. `update.js`: the daily release check and the update dialog.
 - `update.js`'s `VERSION` matches `mod.json` and `package.json` (a test checks).
 - Icons in `icons/` from Lucide (ISC).
 
